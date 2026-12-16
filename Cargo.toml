@@ -4,7 +4,6 @@ version = "0.1.0"
 description = "A Rust implementation of Boids."
 edition = "2024"
 repository = "https://github.com/javidahmed64592/boids-rust"
-homepage = "https://github.com/javidahmed64592/boids-rust"
 license = "MIT"
 authors = ["Javid Ahmed <javidahmed@icloud.com>"]
 
