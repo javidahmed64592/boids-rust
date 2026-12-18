@@ -17,6 +17,9 @@ eula = false
 macroquad = "0.4.16"
 rand = "0.10.2"
 
+[lints.rust]
+missing_docs = "warn"
+
 [profile.dist]
 inherits = "release"
 lto = "thin"

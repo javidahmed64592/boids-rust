@@ -8,18 +8,25 @@
 use crate::{Boid, Vec2};
 use std::collections::HashMap;
 
+/// The position of a cell in the grid, in cells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct CellCoord {
+    /// Column.
     x: i32,
+    /// Row.
     y: i32,
 }
 
+/// A uniform grid of boid indices, rebuilt every frame to speed up neighbor search.
 pub struct SpatialGrid {
+    /// The width and height of a cell, in world units.
     cell_size: f32,
+    /// The indices of the boids in each cell that has any.
     cells: HashMap<CellCoord, Vec<usize>>,
 }
 
 impl SpatialGrid {
+    /// Creates an empty grid. `cell_size` must be at least the largest radius you query with.
     pub fn new(cell_size: f32) -> Self {
         SpatialGrid {
             cell_size,
@@ -79,10 +86,12 @@ impl SpatialGrid {
 // Tests
 // ---------------------------------------------------------------------
 
+/// Tests of building and querying the grid.
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Four boids: two in the same cell, one in the next cell, and one far away.
     fn test_boids() -> Vec<Boid> {
         vec![
             Boid::new(Vec2::new(0.0, 0.0), Vec2::zero()), // index 0
@@ -92,6 +101,7 @@ mod tests {
         ]
     }
 
+    /// A boid in the same cell is a candidate.
     #[test]
     fn rebuild_then_query_finds_same_cell_neighbor() {
         // cell_size = 10.0: boids 0 and 1 land in the same cell.
@@ -102,6 +112,7 @@ mod tests {
         assert!(candidates.contains(&1));
     }
 
+    /// A boid isn't its own candidate.
     #[test]
     fn query_excludes_self_index() {
         let mut grid = SpatialGrid::new(10.0);
@@ -111,6 +122,7 @@ mod tests {
         assert!(!candidates.contains(&0));
     }
 
+    /// A boid in an adjacent cell is a candidate.
     #[test]
     fn query_includes_adjacent_cell_boid() {
         // boid 3 at x=10.0 should appear as a candidate for boid 0 at
@@ -122,6 +134,7 @@ mod tests {
         assert!(candidates.contains(&3));
     }
 
+    /// A boid more than one cell away isn't a candidate.
     #[test]
     fn query_excludes_far_away_boid() {
         // boid 2 is more than one cell away in both axes from boid 0.
@@ -132,6 +145,7 @@ mod tests {
         assert!(!candidates.contains(&2));
     }
 
+    /// Rebuilding forgets the boids from the previous rebuild.
     #[test]
     fn rebuild_clears_previous_state() {
         // Rebuilding with a different (e.g. smaller) set of boids should

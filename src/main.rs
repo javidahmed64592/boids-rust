@@ -1,7 +1,10 @@
+//! Shows a flock of boids in a window, using the settings below.
+
 use boids_rust::Weights;
 use boids_rust::sim::{BoidConfig, BoundaryMode, SimConfig, Simulation, spawn_boids};
 use macroquad::prelude::*;
 
+/// Opens the window, then steps and draws the flock every frame.
 #[macroquad::main("Boids")]
 async fn main() {
     let configuration = SimConfig {

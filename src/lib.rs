@@ -1,4 +1,9 @@
 //! Boids algorithm — pure math layer.
+//!
+//! [`Vec2`] and [`Boid`], and the three rules that steer a boid: [`separation`],
+//! [`alignment`] and [`cohesion`]. [`sim`] runs a whole flock with them.
+//!
+//! See the [`maintenance_guide`] for how to set up a development environment.
 
 // ---------------------------------------------------------------------
 // Vec2
@@ -7,12 +12,19 @@
 mod grid;
 pub mod sim;
 
+#[cfg(doc)]
+#[doc = include_str!("../docs/maintenance_guide.md")]
+pub mod maintenance_guide {}
+
 pub use grid::SpatialGrid;
 use std::ops::{Add, Sub};
 
+/// A 2D vector, used for positions, velocities and accelerations.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Vec2 {
+    /// Horizontal component.
     pub x: f32,
+    /// Vertical component.
     pub y: f32,
 }
 
@@ -39,10 +51,12 @@ impl Sub for Vec2 {
 }
 
 impl Vec2 {
+    /// Creates a vector from its components.
     pub fn new(x: f32, y: f32) -> Self {
         Vec2 { x, y }
     }
 
+    /// The vector with both components zero.
     pub fn zero() -> Self {
         Vec2 { x: 0.0, y: 0.0 }
     }
@@ -102,13 +116,17 @@ impl Vec2 {
 // Boid
 // ---------------------------------------------------------------------
 
+/// One member of the flock.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Boid {
+    /// Where the boid is, in world units.
     pub position: Vec2,
+    /// How far the boid moves each second.
     pub velocity: Vec2,
 }
 
 impl Boid {
+    /// Creates a boid at `position`, moving with `velocity`.
     pub fn new(position: Vec2, velocity: Vec2) -> Self {
         Boid { position, velocity }
     }
@@ -195,8 +213,11 @@ pub fn cohesion(boid: &Boid, neighbors: &[&Boid]) -> Vec2 {
 /// Weights for combining the three rules into one acceleration vector.
 #[derive(Debug, Clone, Copy)]
 pub struct Weights {
+    /// Weight of [`separation`].
     pub separation: f32,
+    /// Weight of [`alignment`].
     pub alignment: f32,
+    /// Weight of [`cohesion`].
     pub cohesion: f32,
 }
 
@@ -219,12 +240,14 @@ pub fn steer(boid: &Boid, acceleration: Vec2, dt: f32, max_speed: f32) -> (Vec2,
 // Tests
 // ---------------------------------------------------------------------
 
+/// Tests of the vector maths and the three rules.
 #[cfg(test)]
 mod tests {
     use super::*;
 
     // --- Vec2 basics ---
 
+    /// Adding vectors adds each component.
     #[test]
     fn add_combines_components() {
         assert_eq!(
@@ -233,6 +256,7 @@ mod tests {
         );
     }
 
+    /// Subtracting vectors subtracts each component.
     #[test]
     fn sub_combines_components() {
         assert_eq!(
@@ -241,26 +265,31 @@ mod tests {
         );
     }
 
+    /// Scaling multiplies each component.
     #[test]
     fn scale_multiplies_components() {
         assert_eq!(Vec2::new(1.0, 2.0).scale(3.0), Vec2::new(3.0, 6.0));
     }
 
+    /// The squared length of (3, 4) is 25.
     #[test]
     fn length_squared_matches_length() {
         assert_eq!(Vec2::new(3.0, 4.0).length_squared(), 25.0);
     }
 
+    /// Normalizing the zero vector gives the zero vector.
     #[test]
     fn normalize_zero_vector_behaves_as_decided() {
         assert_eq!(Vec2::zero().normalize(), Vec2::zero());
     }
 
+    /// A vector shorter than the limit isn't changed.
     #[test]
     fn clamp_length_under_max_is_unchanged() {
         assert_eq!(Vec2::new(3.0, 4.0).clamp_length(5.0), Vec2::new(3.0, 4.0));
     }
 
+    /// A vector longer than the limit keeps its direction and gets the limit's length.
     #[test]
     fn clamp_length_over_max_is_scaled_down() {
         assert_eq!(Vec2::new(3.0, 4.0).clamp_length(2.5), Vec2::new(1.5, 2.0));
@@ -268,10 +297,11 @@ mod tests {
 
     // --- find_neighbors ---
 
+    /// A boid isn't its own neighbor.
     #[test]
     fn find_neighbors_excludes_self() {
-        let radius = 1.0;
-        let radius_sqrt: f32 = (radius as f32).sqrt();
+        let radius: f32 = 1.0;
+        let radius_sqrt = radius.sqrt();
         let boids = vec![
             Boid::new(Vec2::new(0.0, 0.0), Vec2::zero()),
             Boid::new(
@@ -285,10 +315,11 @@ mod tests {
         assert!(!neighbors.contains(&boid));
     }
 
+    /// Boids further away than the radius aren't neighbors.
     #[test]
     fn find_neighbors_excludes_boids_outside_radius() {
-        let radius = 1.0;
-        let radius_sqrt: f32 = (radius as f32).sqrt();
+        let radius: f32 = 1.0;
+        let radius_sqrt = radius.sqrt();
 
         let boid_outside = Boid::new(
             Vec2::new(radius_sqrt * 2.0, radius_sqrt * 2.0),
@@ -310,6 +341,7 @@ mod tests {
 
     // --- separation ---
 
+    /// Without neighbors, separation doesn't steer.
     #[test]
     fn separation_with_no_neighbors_is_zero() {
         let boid = Boid::new(Vec2::new(0.0, 0.0), Vec2::zero());
@@ -317,6 +349,7 @@ mod tests {
         assert_eq!(separation(&boid, &neighbors), Vec2::zero());
     }
 
+    /// Separation steers directly away from a single neighbor.
     #[test]
     fn separation_pushes_away_from_a_single_close_neighbor() {
         let boid = Boid::new(Vec2::new(0.0, 0.0), Vec2::zero());
@@ -326,6 +359,7 @@ mod tests {
 
     // --- alignment ---
 
+    /// Without neighbors, alignment doesn't steer.
     #[test]
     fn alignment_with_no_neighbors_is_zero() {
         let boid = Boid::new(Vec2::new(0.0, 0.0), Vec2::zero());
@@ -333,6 +367,7 @@ mod tests {
         assert_eq!(alignment(&boid, &neighbors, 1.0), Vec2::zero());
     }
 
+    /// Alignment steers towards the heading of a neighbor at full speed.
     #[test]
     fn alignment_matches_identical_neighbor_velocities() {
         let boid = Boid::new(Vec2::new(0.0, 0.0), Vec2::zero());
@@ -342,6 +377,7 @@ mod tests {
 
     // --- cohesion ---
 
+    /// Without neighbors, cohesion doesn't steer.
     #[test]
     fn cohesion_with_no_neighbors_is_zero() {
         let boid = Boid::new(Vec2::new(0.0, 0.0), Vec2::zero());
@@ -349,6 +385,7 @@ mod tests {
         assert_eq!(cohesion(&boid, &neighbors), Vec2::zero());
     }
 
+    /// A boid in the middle of a symmetric ring is already at the centre, so cohesion barely steers.
     #[test]
     fn cohesion_toward_symmetric_ring_is_near_zero() {
         let boid = Boid::new(Vec2::new(0.0, 0.0), Vec2::zero());
@@ -363,6 +400,7 @@ mod tests {
     }
 
     // --- steer ---
+    /// Combining the rules and steering gives a moving boid within the speed limit, moved by its new velocity.
     #[test]
     fn test_steer_loop() {
         let boid = Boid::new(Vec2::new(0.0, 0.0), Vec2::zero());

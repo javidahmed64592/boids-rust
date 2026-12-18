@@ -18,29 +18,42 @@ pub enum BoundaryMode {
     Bounce,
 }
 
+/// Settings for a [`Simulation`].
 #[derive(Debug, Clone, Copy)]
 pub struct SimConfig {
     /// Radius used for alignment and cohesion neighbor search.
     pub perception_radius: f32,
     /// Radius used for separation neighbor search.
     pub separation_radius: f32,
+    /// How strongly each rule steers.
     pub weights: Weights,
+    /// The fastest a boid can move, in world units per second.
     pub max_speed: f32,
+    /// Limits steering: a boid's acceleration is at most `max_speed / max_force_scale`.
     pub max_force_scale: f32,
     /// World size.
+    /// World width.
     pub width: f32,
+    /// World height.
     pub height: f32,
+    /// What happens at the edges of the world.
     pub boundary_mode: BoundaryMode,
 }
 
+/// Settings for [`spawn_boids`].
 #[derive(Debug, Clone, Copy)]
 pub struct BoidConfig {
+    /// How many boids to create.
     pub count: usize,
+    /// Every boid's starting speed.
     pub initial_speed: f32,
+    /// The range of starting x positions.
     pub pos_x_range: (f32, f32),
+    /// The range of starting y positions.
     pub pos_y_range: (f32, f32),
 }
 
+/// Creates boids at random positions within the ranges, each heading in a random direction.
 pub fn spawn_boids(config: BoidConfig) -> Vec<Boid> {
     let mut rng = rng();
     (0..config.count)
@@ -60,13 +73,18 @@ pub fn spawn_boids(config: BoidConfig) -> Vec<Boid> {
 // Simulation
 // ---------------------------------------------------------------------
 
+/// A flock, and the settings that it moves by.
 pub struct Simulation {
+    /// The flock as of the last step.
     pub boids: Vec<Boid>,
+    /// The settings, which can be changed between steps.
     pub config: SimConfig,
+    /// Speeds up neighbor search. Rebuilt at the start of every step.
     grid: SpatialGrid,
 }
 
 impl Simulation {
+    /// Creates a simulation of `boids`, with cells as large as the larger of the two radii.
     pub fn new(boids: Vec<Boid>, config: SimConfig) -> Self {
         let grid = SpatialGrid::new(config.perception_radius.max(config.separation_radius));
         Simulation {
@@ -178,10 +196,12 @@ impl Simulation {
 // Tests
 // ---------------------------------------------------------------------
 
+/// Tests of stepping the simulation and its boundaries.
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Four boids close together, heading in different directions.
     fn test_boids() -> Vec<Boid> {
         vec![
             Boid {
@@ -203,6 +223,7 @@ mod tests {
         ]
     }
 
+    /// Settings for a 100 by 100 world whose edges wrap around.
     fn test_config() -> SimConfig {
         SimConfig {
             perception_radius: 5.0,
@@ -220,10 +241,12 @@ mod tests {
         }
     }
 
+    /// A simulation of `boids` with [`test_config`].
     fn test_simulation(boids: Vec<Boid>) -> Simulation {
         Simulation::new(boids, test_config())
     }
 
+    /// Stepping doesn't add or remove boids.
     #[test]
     fn step_preserves_boid_count() {
         let mut sim = test_simulation(test_boids());
@@ -232,6 +255,7 @@ mod tests {
         assert_eq!(sim.boids.len(), initial_boid_count);
     }
 
+    /// No boid is faster than the speed limit after a step.
     #[test]
     fn step_never_exceeds_max_speed() {
         let mut sim = test_simulation(test_boids());
@@ -242,6 +266,7 @@ mod tests {
         }
     }
 
+    /// Two simulations of the same flock step to the same state.
     #[test]
     fn step_is_deterministic() {
         let mut sim1 = test_simulation(test_boids());
@@ -254,6 +279,7 @@ mod tests {
         }
     }
 
+    /// With wrapping, a boid that crosses the right edge comes back inside the world.
     #[test]
     fn wrap_boundary_wraps_position_past_edge() {
         let mut sim = test_simulation(vec![Boid {
@@ -265,6 +291,7 @@ mod tests {
         assert!(new_position.x < sim.config.width);
     }
 
+    /// With bouncing, a boid moving out through the left edge turns back.
     #[test]
     fn bounce_boundary_flips_velocity_component_at_edge() {
         let mut sim = test_simulation(vec![Boid {
